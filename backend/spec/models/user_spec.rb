@@ -75,4 +75,26 @@ RSpec.describe User, type: :model do
       expect(users).not_to include(admin, general)
     end
   end
+
+  describe 'sample_view_histories との関連' do
+    it 'sample_view_histories を複数持つ' do
+      association = User.reflect_on_association(:sample_view_histories)
+      expect(association.macro).to eq :has_many
+    end
+
+    it 'ユーザーを削除すると、そのユーザーの閲覧履歴も削除される' do
+      user = FactoryBot.create(:user)
+      FactoryBot.create(:sample_view_history, user: user)
+      expect { user.destroy }.to change(SampleViewHistory, :count).by(-1)
+    end
+
+    it '他のユーザーの閲覧履歴には影響しない' do
+      user = FactoryBot.create(:user)
+      other = FactoryBot.create(:user)
+      sample = FactoryBot.create(:sample)
+      FactoryBot.create(:sample_view_history, user: user, sample: sample)
+      FactoryBot.create(:sample_view_history, user: other, sample: sample)
+      expect { user.destroy }.to change(SampleViewHistory, :count).by(-1)
+    end
+  end
 end
