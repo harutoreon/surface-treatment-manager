@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_17_170734) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_21_124918) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -80,6 +80,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_17_170734) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "sample_view_histories", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "sample_id", null: false
+    t.integer "view_count", default: 0, null: false
+    t.datetime "last_viewed_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["sample_id"], name: "index_sample_view_histories_on_sample_id"
+    t.index ["user_id", "last_viewed_at"], name: "index_sample_view_histories_on_user_id_and_last_viewed_at"
+    t.index ["user_id", "sample_id"], name: "index_sample_view_histories_on_user_id_and_sample_id", unique: true
+    t.index ["user_id"], name: "index_sample_view_histories_on_user_id"
+  end
+
   create_table "samples", force: :cascade do |t|
     t.bigint "category_id", null: false
     t.string "color"
@@ -109,6 +122,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_17_170734) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "comments", "samples"
   add_foreign_key "comments", "users"
+  add_foreign_key "sample_view_histories", "samples"
+  add_foreign_key "sample_view_histories", "users"
   add_foreign_key "samples", "categories"
   add_foreign_key "samples", "makers"
 end
