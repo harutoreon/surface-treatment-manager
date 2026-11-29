@@ -155,4 +155,17 @@ RSpec.describe Sample, type: :model do
       end
     end
   end
+
+  describe 'sample_view_histories との関連' do
+    it 'sample_view_histories を複数持つ' do
+      association = Sample.reflect_on_association(:sample_view_histories)
+      expect(association.macro).to eq :has_many
+    end
+
+    it 'サンプルを削除すると、そのサンプルの閲覧履歴も削除される' do
+      sample = FactoryBot.create(:sample)
+      FactoryBot.create(:sample_view_history, sample: sample)
+      expect { sample.destroy }.to change(SampleViewHistory, :count).by(-1)
+    end
+  end
 end

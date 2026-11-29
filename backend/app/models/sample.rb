@@ -4,6 +4,7 @@ class Sample < ApplicationRecord
   belongs_to :maker
   belongs_to :category
   has_many :comments, dependent: :destroy
+  has_many :sample_view_histories, dependent: :destroy
   has_one_attached :image
 
   validates :name,
