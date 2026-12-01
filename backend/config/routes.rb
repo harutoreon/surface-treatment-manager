@@ -28,6 +28,7 @@ Rails.application.routes.draw do
   resources :categories
   resources :users
   resources :departments
+  resources :sample_view_histories, only: :index
 
   resources :makers do
     resources :samples do
