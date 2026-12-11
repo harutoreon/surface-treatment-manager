@@ -36,29 +36,6 @@ RSpec.describe SampleViewHistory, type: :model do
   end
 
   describe "バリデーション" do
-    describe "sample_id の一意性(user_id スコープ)" do
-      let(:user)   { FactoryBot.create(:user) }
-      let(:sample) { FactoryBot.create(:sample) }
-      before { FactoryBot.create(:sample_view_history, user: user, sample: sample) }
-
-      it "同じユーザーが同じサンプルの履歴を重複して持てない" do
-        duplicate = FactoryBot.build(:sample_view_history, user: user, sample: sample)
-        expect(duplicate).not_to be_valid
-        expect(duplicate.errors[:sample_id]).to be_present
-      end
-
-      it "別ユーザーなら同じサンプルの履歴を持てる" do
-        other = FactoryBot.build(:sample_view_history, user: FactoryBot.create(:user), sample: sample)
-        expect(other).to be_valid
-      end
-
-      it "同じユーザーでも別サンプルなら履歴を持てる" do
-        category_id = sample.category_id
-        other = FactoryBot.build(:sample_view_history, user: user, sample: FactoryBot.create(:sample, category_id: category_id))
-        expect(other).to be_valid
-      end
-    end
-
     describe "#view_count" do
       let(:history) { FactoryBot.build(:sample_view_history) }
 
@@ -98,14 +75,21 @@ RSpec.describe SampleViewHistory, type: :model do
   describe "データベース制約" do
     let(:user) { FactoryBot.create(:user) }
     let(:sample) { FactoryBot.create(:sample) }
-    let(:history) { FactoryBot.build(:sample_view_history, user: user, sample: sample) }
     before { FactoryBot.create(:sample_view_history, user: user, sample: sample) }
 
-    # モデルの validates :sample_id, uniqueness: { scope: :user_id } を validate: false で無効にしても、
-    # データベース側でユニークインデックスを検知 (ActiveRecord::RecordNotUnique) できるかの検証
-    it "ユニークインデックスにより、バリデーションを迂回しても重複は保存できない" do
-      expect { history.save!(validate: false) }
-        .to raise_error(ActiveRecord::RecordNotUnique)
+    it "同じユーザーが同じサンプルの履歴を重複して持てない" do
+      expect{ FactoryBot.create(:sample_view_history, user: user, sample: sample) }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+
+    it "別ユーザーなら同じサンプルの履歴を持てる" do
+      other = FactoryBot.create(:user)
+      expect{ FactoryBot.create(:sample_view_history, user: other, sample: sample) }.not_to raise_error
+    end
+
+    it "同じサンプルでも別サンプルなら履歴を持てる" do
+      category_id = sample.category.id
+      other_sample = FactoryBot.create(:sample, category_id: category_id)
+      expect{ FactoryBot.create(:sample_view_history, user: user, sample: other_sample) }.not_to raise_error
     end
   end
 end
