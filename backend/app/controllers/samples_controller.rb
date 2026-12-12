@@ -1,6 +1,7 @@
 class SamplesController < ApplicationController
   before_action :set_maker, only: %i[index show create update destroy]
   before_action :set_sample, only: %i[show update destroy]
+  after_action :record_view_history, only: :sample_information
 
   def index
     samples = @maker.samples.order(:id).paginate(page: params[:page], per_page: 7)
@@ -58,9 +59,9 @@ class SamplesController < ApplicationController
   end
 
   def sample_information
-    sample = Sample.find(params[:id])
+    @sample = Sample.find(params[:id])
 
-    render json: sample, status: :ok, methods: [:image_url]
+    render json: @sample, status: :ok, methods: [:image_url]
   end
 
   private
@@ -77,5 +78,10 @@ class SamplesController < ApplicationController
       params.require(:sample).permit(
         :name, :color, :hardness, :film_thickness, :feature, :image, :summary, :category_id
       )
+    end
+
+    def record_view_history
+      return unless response.successful? && current_user
+      SampleViewHistory.record!(user: current_user, sample: @sample)
     end
 end
