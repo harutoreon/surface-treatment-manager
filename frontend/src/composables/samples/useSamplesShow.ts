@@ -55,7 +55,9 @@ export function useSamplesShow(emit: MessageEmit) {
     isAdmin.value = user.value.admin
 
     try {
-      const response = await axios.get<Sample>(`${API_BASE_URL}/samples/${id}`)
+      const response = await axios.get<Sample>(`${API_BASE_URL}/samples/${id}`, {
+        headers: { Authorization: `Bearer ${token}`}
+      })
       sample.value = response.data
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 404) {
