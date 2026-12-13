@@ -219,4 +219,56 @@ RSpec.describe "Samples API", type: :request do
       expect(json['image_url']).to eq(sample.image_url)
     end
   end
+
+  describe '#record_view_history' do
+    let!(:sample) { FactoryBot.create(:sample) }
+    let(:user) { FactoryBot.create(:user) }
+    let(:token) { JsonWebToken.encode({ user_id: user.id }) }
+    let(:headers) { { 'Authorization' => "Bearer #{token}" } }
+
+    after(:context) do
+      FileUtils.rm_rf(ActiveStorage::Blob.service.root)
+    end
+
+    context 'ログインユーザーが表面処理情報を閲覧したとき' do
+      it '閲覧履歴が 1 件記録されること' do
+        expect {
+          get sample_information_path(sample), headers: headers
+        }.to change { SampleViewHistory.count }.by(1)
+
+        expect(response).to have_http_status(:ok)
+      end
+
+      it '閲覧したユーザーと表面処理が紐づいて記録されること' do
+        get sample_information_path(sample), headers: headers
+
+        history = SampleViewHistory.last
+
+        expect(history.user_id).to eq(user.id)
+        expect(history.sample_id).to eq(sample.id)
+      end
+    end
+
+    context 'トークンが不正な場合' do
+      let(:token) { 'invalid-token' }
+
+      it '閲覧はできるが、閲覧履歴は記録されないこと' do
+        expect {
+          get sample_information_path(sample), headers: headers
+        }.not_to change(SampleViewHistory, :count)
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context '存在しない表面処理を指定した場合' do
+      it '404 が返り、閲覧履歴は記録されないこと' do
+        expect {
+          get sample_information_path(id: Sample.maximum(:id) + 1), headers: headers
+        }.not_to change(SampleViewHistory, :count)
+
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+  end
 end

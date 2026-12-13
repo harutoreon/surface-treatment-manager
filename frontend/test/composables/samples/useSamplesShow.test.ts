@@ -1,12 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useSamplesShow } from '@/composables/samples/useSamplesShow.ts'
 import type { Sample, User, Comment } from '@/composables/samples/useSamplesShow.ts'
 import type { MessageEmit } from '@/env'
 import axios from 'axios'
 
-const { replaceMock } = vi.hoisted(() => {
+const { replaceMock, getItemMock } = vi.hoisted(() => {
   return {
     replaceMock: vi.fn(),
+    getItemMock: vi.fn(),
   }
 })
 
@@ -25,7 +26,13 @@ describe('useSamplesShow', (): void => {
   const emitMock: MessageEmit = vi.fn()
 
   beforeEach((): void => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
+    getItemMock.mockReturnValue('test-token')
+    vi.stubGlobal('localStorage', { getItem: getItemMock })
+  })
+
+  afterEach((): void => {
+    vi.unstubAllGlobals()
   })
 
   describe('初期値の検証', (): void => {
@@ -103,6 +110,42 @@ describe('useSamplesShow', (): void => {
             { type: 'danger', text: '表面処理情報の取得に失敗しました。' }
           )
           expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound' })
+        })
+
+        it('ログインユーザーの情報と管理者フラグが反映されること', async (): Promise<void> => {
+          vi.mocked(axios.get).mockResolvedValueOnce({ data: mockSampleResponse})
+
+          const { user, isAdmin, fetchSampleData } = useSamplesShow(emitMock)
+          await fetchSampleData('1')
+
+          expect(user.value).toEqual(mockUserResponse)
+          expect(isAdmin.value).toBe(true)
+        })
+
+        it('正しいURLとヘッダーで順にリクエストすること', async (): Promise<void> => {
+          vi.mocked(axios.get).mockResolvedValueOnce({ data: mockSampleResponse})
+
+          const { fetchSampleData } = useSamplesShow(emitMock)
+          await fetchSampleData('1')
+
+          const authConfig = { headers: { Authorization: 'Bearer test-token' } }
+
+          expect(getItemMock).toHaveBeenCalledWith('token')
+          expect(axios.get).toHaveBeenCalledTimes(3)
+          expect(axios.get).toHaveBeenNthCalledWith(
+            1,
+            expect.stringContaining('/logged_in'),
+            authConfig
+          )
+          expect(axios.get).toHaveBeenNthCalledWith(
+            2,
+            expect.stringContaining(`/users/${adminUserId}`),
+          )
+          expect(axios.get).toHaveBeenNthCalledWith(
+            3,
+            expect.stringContaining('/samples/1'),
+            authConfig
+          )
         })
       })
     })

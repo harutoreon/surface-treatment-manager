@@ -39,7 +39,8 @@ Layout:
 
 #################### Metrics ####################
 
-# without
+Metrics:
+  Enabled: false
 
 #################### Migration ####################
 
