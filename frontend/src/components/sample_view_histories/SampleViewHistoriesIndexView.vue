@@ -4,12 +4,17 @@ import { useRouter } from 'vue-router'
 import type { MessageEmit } from '@/env'
 import axios from 'axios'
 
+type Sample = {
+  name: string
+}
+
 export type History = {
   id: number
   user_id: number
   sample_id: number
   view_count: number
   last_viewed_at: string
+  sample: Sample
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string
@@ -66,8 +71,8 @@ onMounted(async (): Promise<void> => {
         :to="`/samples/${history.sample_id}`"
       >
         <div class="d-flex w-100 justify-content-between">
-          <div :id="`history-sample-id-${history.id}`" class="mb-1">
-            {{ history.sample_id }}
+          <div :id="`history-sample-name-${history.id}`" class="mb-1">
+            {{ history.sample.name }}
           </div>
           <div :id="`history-last-viewed_at-${history.id}`">
             {{ formatDate(history.last_viewed_at) }}
@@ -75,7 +80,7 @@ onMounted(async (): Promise<void> => {
         </div>
         <div class="d-flex w-100 justify-content-between">
           <div :id="`history-view-count-${history.id}`" class="mb-1">
-            {{ history.view_count }}
+            {{ history.view_count }} 回
           </div>
         </div>
       </RouterLink>
