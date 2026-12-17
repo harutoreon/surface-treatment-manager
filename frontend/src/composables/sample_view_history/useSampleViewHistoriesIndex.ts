@@ -38,7 +38,7 @@ export function useSampleViewHistoryIndex(emit: MessageEmit) {
       )
       histories.value = response.data
     } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.status === 404) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
         emit('message', { type: 'danger', text: '閲覧履歴の取得に失敗しました' })
         router.replace({ name: 'NotFound' })
       }
