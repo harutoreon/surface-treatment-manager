@@ -187,6 +187,21 @@ describe('HomeView', (): void => {
       expect(routerLink.props().to).toBe('/static_pages/film_thickness')
       expect(routerLink.text()).toBe('検索ページへ')
     })
+
+    it('「表面処理情報の閲覧履歴」カードが表示される', async (): Promise<void> => {
+      const wrapper: VueWrapper = mountComponent()
+      await flushPromises()
+
+      const div = wrapper.find('#history')
+      const routerLink = div.findComponent(RouterLinkStub)
+
+      expect(div.find('img').exists()).toBe(true)
+      expect(div.find('img').attributes('alt')).toBe('history icon')
+      expect(div.find('div h5').text()).toBe('表面処理情報の閲覧履歴')
+      expect(div.find('div div.card-text').text()).toBe('直近 10 件までの閲覧履歴を表示します。')
+      expect(routerLink.props().to).toBe('/sample_view_histories')
+      expect(routerLink.text()).toBe('閲覧ページへ')
+    })
   })
 
   describe('管理者ユーザーでログインした場合', (): void => {

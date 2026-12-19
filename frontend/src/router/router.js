@@ -10,6 +10,7 @@ import sessionRoutes from './routes/sessions'
 import settingsRoutes from './routes/settings'
 import searchResultRoutes from './routes/search_results'
 import staticPageRoutes from './routes/static_pages'
+import sampleViewHistoryRoutes from './routes/sample_view_histories.ts'
 import notFoundRoute from './routes/not_found'
 
 const history = import.meta.env.MODE === 'test' ? createMemoryHistory() : createWebHistory()
@@ -25,6 +26,7 @@ const routes = [
   ...settingsRoutes,
   ...searchResultRoutes,
   ...staticPageRoutes,
+  ...sampleViewHistoryRoutes,
   ...notFoundRoute,
 ]
 

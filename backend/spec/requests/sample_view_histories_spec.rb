@@ -88,8 +88,12 @@ RSpec.describe 'SampleViewHistories', type: :request do
         get '/sample_view_histories', headers: auth_headers
 
         item = JSON.parse(response.body).first
-        expect(item.keys).to include("view_count", "last_viewed_at")
+
+        # debugger
+
+        expect(item.keys).to include("view_count", "last_viewed_at", "sample")
         expect(item['view_count']).to eq 3
+        expect(item['sample']['name']).to eq '無電解ニッケルめっき'
       end
 
       it '履歴がなければ空配列' do

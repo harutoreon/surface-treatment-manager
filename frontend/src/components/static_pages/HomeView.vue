@@ -12,6 +12,7 @@ import settingsIcon from '@/assets/icons/settings.svg'
 import department from '@/assets/icons/department.svg'
 import commentIcon from '@/assets/icons/comment.svg'
 import filmThickness from '@/assets/icons/film_thickness.svg'
+import historyIcon from '@/assets/icons/history.svg'
 import CardComponent from '@/components/static_pages/CardComponent.vue'
 import { useHome } from '@/composables/static_pages/useHome'
 import { useAuthGuard } from '@/composables/auth/useAuthGuard'
@@ -94,6 +95,17 @@ onMounted(async () => {
             card-text="変寸量を指定して目的の処理を検索します。"
             to-attribute="/static_pages/film_thickness"
             link-text="検索ページへ"
+          />
+        </div>
+        <div class="col ps-0 pe-0">
+          <CardComponent
+            id="history"
+            alt="history icon"
+            :icon="historyIcon"
+            card-title="表面処理情報の閲覧履歴"
+            card-text="直近 10 件までの閲覧履歴を表示します。"
+            to-attribute="/sample_view_histories"
+            link-text="閲覧ページへ"
           />
         </div>
       </div>
