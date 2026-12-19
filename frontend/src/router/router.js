@@ -37,7 +37,7 @@ const router = createRouter({
 
 router.afterEach((to) => {
   const defaultTitle = 'surface-treatment-manager'
-  document.title = to.meta.title || defaultTitle  
+  document.title = to.meta.title || defaultTitle
 })
 
 export default router
