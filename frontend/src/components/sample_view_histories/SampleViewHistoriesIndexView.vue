@@ -35,7 +35,7 @@ onMounted(async (): Promise<void> => {
           <div :id="`history-sample-name-${history.id}`" class="mb-1">
             {{ history.sample.name }}
           </div>
-          <div :id="`history-last-viewed_at-${history.id}`">
+          <div :id="`history-last-viewed-at-${history.id}`">
             {{ formatDate(history.last_viewed_at) }}
           </div>
         </div>
