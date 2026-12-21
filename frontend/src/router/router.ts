@@ -45,7 +45,7 @@ const routes: RouteRecordRaw[] = [
 
 const router = createRouter({
   history,
-  routes
+  routes,
 })
 
 router.afterEach((to) => {
