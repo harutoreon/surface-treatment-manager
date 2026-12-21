@@ -1,10 +1,12 @@
+import type { RouteRecordRaw } from 'vue-router'
+
 const CategoriesIndexView = () => import('@/components/categories/CategoriesIndexView.vue')
 const CategoriesShowView = () => import('@/components/categories/CategoriesShowView.vue')
 const CategoriesNewView = () => import('@/components/categories/CategoriesNewView.vue')
 const CategoriesEditView = () => import('@/components/categories/CategoriesEditView.vue')
 
-export default [
-  { 
+const categoryRoutes: RouteRecordRaw[] = [
+  {
     path: '/categories',
     component: CategoriesIndexView,
     meta: { title: 'Category Index' },
@@ -22,6 +24,7 @@ export default [
   {
     path: '/categories/:id/edit',
     component: CategoriesEditView,
-    meta: { title: 'Category Edit' }
+    meta: { title: 'Category Edit' },
   },
 ]
+export default categoryRoutes
