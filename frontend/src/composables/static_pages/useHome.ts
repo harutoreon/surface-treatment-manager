@@ -24,7 +24,7 @@ export function useHome() {
     const ADMIN_USER: number = 49
 
     isAdmin.value = response.data.payload.user_id === ADMIN_USER
-    containerSize.value = isAdmin.value ? 'container w-50' : 'container w-75'
+    containerSize.value = isAdmin.value ? 'container w-50' : 'container w-50'
   }
 
   return { isAdmin, containerSize, handleLogin }
