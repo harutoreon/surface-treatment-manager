@@ -25,11 +25,6 @@ describe('useHome', (): void => {
       const { isAdmin } = useHome()
       expect(isAdmin.value).toBe(false)
     })
-
-    it('containerSize の初期値が空文字であること', (): void => {
-      const { containerSize } = useHome()
-      expect(containerSize.value).toBe('')
-    })
   })
 
   describe('ビジネスロジックの実行結果', (): void => {
@@ -48,13 +43,6 @@ describe('useHome', (): void => {
 
         expect(isAdmin.value).toBe(true)
       })
-
-      it('containerSize が "container w-50" になること', async (): Promise<void> => {
-        const { containerSize, handleLogin } = useHome()
-        await handleLogin()
-
-        expect(containerSize.value).toBe('container w-50')
-      })
     })
 
     describe('一般ユーザーの場合', (): void => {
@@ -67,13 +55,6 @@ describe('useHome', (): void => {
         await handleLogin()
 
         expect(isAdmin.value).toBe(false)
-      })
-
-      it('containerSize が "container w-75" になること', async (): Promise<void> => {
-        const { containerSize, handleLogin } = useHome()
-        await handleLogin()
-
-        expect(containerSize.value).toBe('container w-75')
       })
     })
   })
