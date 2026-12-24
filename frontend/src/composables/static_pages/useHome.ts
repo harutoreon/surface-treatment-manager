@@ -11,7 +11,6 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
 
 export function useHome() {
   const isAdmin = ref<boolean>(false)
-  const containerSize = ref<string>('')
 
   const handleLogin = async (): Promise<void> => {
     const token: string = localStorage.getItem('token')
@@ -24,8 +23,7 @@ export function useHome() {
     const ADMIN_USER: number = 49
 
     isAdmin.value = response.data.payload.user_id === ADMIN_USER
-    containerSize.value = isAdmin.value ? 'container w-50' : 'container w-50'
   }
 
-  return { isAdmin, containerSize, handleLogin }
+  return { isAdmin, handleLogin }
 }

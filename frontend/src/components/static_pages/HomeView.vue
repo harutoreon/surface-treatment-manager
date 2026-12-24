@@ -19,7 +19,7 @@ import { useAuthGuard } from '@/composables/auth/useAuthGuard'
 import type { MessageEmit } from '@/env'
 
 const emit = defineEmits<MessageEmit>()
-const { isAdmin, containerSize, handleLogin } = useHome()
+const { isAdmin, handleLogin } = useHome()
 const { requireLogin } = useAuthGuard(emit)
 
 type UserCard = {
@@ -156,7 +156,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div :class="containerSize">
+  <div class="container w-50">
     <h3 class="text-center m-5">
       メインメニュー
     </h3>
