@@ -68,7 +68,7 @@ export function useSamplesEdit(emit: MessageEmit) {
       )
       sample.value = response.data
       emit('message', { type: 'success', text: '表面処理情報を更新しました。' })
-      router.replace(`/samples/${sample.value.id}`)
+      router.replace({ path: `/samples/${sample.value.id}`, state: { skipViewRecord: true } })
     } catch(error) {
       if (axios.isAxiosError(error) && error.response?.status === 422) {
         errorMessage.value = '入力に不備があります。'

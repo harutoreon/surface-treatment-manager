@@ -75,7 +75,8 @@ onMounted(async (): Promise<void> => {
   const loggedIn = await requireLogin()
 
   if (loggedIn) {
-    await fetchSampleData(route.params.id as string)
+    const skipViewRecord = history.state?.skipViewRecord === true
+    await fetchSampleData(route.params.id as string, { recordView: !skipViewRecord })
     await fetchSampleCommentsData(sampleId.value)
   }
 })

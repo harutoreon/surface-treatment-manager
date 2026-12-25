@@ -82,6 +82,8 @@ class SamplesController < ApplicationController
 
     def record_view_history
       return unless response.successful? && current_user
+      return if params[:record_view] == 'false'
+
       SampleViewHistory.record!(user: current_user, sample: @sample)
     end
 end

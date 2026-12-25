@@ -41,12 +41,11 @@ export function useSamplesShow(emit: MessageEmit) {
   const sample = ref<Sample | null>(null)
   const user = ref<User | null>(null)
 
-  const fetchSampleData = async (id: string): Promise<void> => {
+  const fetchSampleData = async (id: string, { recordView = true } = {}): Promise<void> => {
     const token = localStorage.getItem('token')
     const response = await axios.get(`${API_BASE_URL}/logged_in`, {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
+      headers: { Authorization: `Bearer ${token}` },
+      params: recordView ? {} : { record_view: false }
     })
 
     const userResponse = await axios.get<User>(`${API_BASE_URL}/users/${response.data.payload.user_id}`)

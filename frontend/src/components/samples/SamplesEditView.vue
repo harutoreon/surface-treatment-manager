@@ -12,7 +12,9 @@ const route = useRoute()
 const router = useRouter()
 
 const cancel = (): void => {
-  if (sample.value?.id) router.replace(`/samples/${sample.value.id}`)
+  if (sample.value?.id) {
+    router.replace({ path: `/samples/${sample.value.id}`, state: { skipViewRecord: true } })
+  }
 }
 
 onMounted(async (): Promise<void> => {
