@@ -158,7 +158,9 @@ describe('SamplesEditView', (): void => {
           { type: 'success', text: '表面処理情報を更新しました。' }
         )
 
-        expect(replaceMock).toHaveBeenCalledWith('/samples/1')
+        expect(replaceMock).toHaveBeenCalledWith(
+          { path: '/samples/1', state: { skipViewRecord: true } }
+        )
       })
     })
 
@@ -190,7 +192,9 @@ describe('SamplesEditView', (): void => {
       await cancelButton.trigger('click')
       await flushPromises()
 
-      expect(replaceMock).toHaveBeenCalledWith('/samples/1')
+      expect(replaceMock).toHaveBeenCalledWith(
+        { path: '/samples/1', state: { skipViewRecord: true } }
+      )
     })
   })
 })
