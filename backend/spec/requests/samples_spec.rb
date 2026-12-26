@@ -270,5 +270,40 @@ RSpec.describe "Samples API", type: :request do
         expect(response).to have_http_status(:not_found)
       end
     end
+
+    context 'record_view パラメータが true の場合' do
+      it '閲覧履歴が記録されること' do
+        expect {
+          get sample_information_path(sample), headers: headers, params: { record_view: true }
+        }.to change(SampleViewHistory, :count).by(1)
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context 'record_view パラメータが false の場合' do
+      it '閲覧はできるが、閲覧履歴は記録されない' do
+        expect {
+          get sample_information_path(sample), headers: headers, params: { record_view: false }
+        }.not_to change(SampleViewHistory, :count)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body["id"]).to eq(sample.id)
+      end
+
+      it '既存の履歴の閲覧回数と最終閲覧日時を変更しないこと' do
+        history = FactoryBot.create(
+          :sample_view_history,
+          user: user, sample: sample, view_count: 3, last_viewed_at: 1.day.ago
+        )
+
+        view_count = history.view_count
+        last_viewed_at = history.last_viewed_at
+
+        get sample_information_path(sample), headers: headers, params: { record_view: false }
+
+        expect(history.reload.attributes.values_at('view_count', 'last_viewed_at')).to eq([view_count, last_viewed_at])
+      end
+    end
   end
 end
