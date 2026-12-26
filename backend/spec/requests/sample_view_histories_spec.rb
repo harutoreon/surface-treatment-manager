@@ -22,7 +22,7 @@ RSpec.describe 'SampleViewHistories', type: :request do
       end
 
       it '署名が異なるトークンは401' do
-        forged = JWT.encode({ user_id: user.id }, 'wrong-secret', 'HS256')
+        forged = JWT.encode({ user_id: user.id }, SecureRandom.hex(32), 'HS256')
 
         get '/sample_view_histories', headers: { 'Authorization' => "Bearer #{forged}" }
 
