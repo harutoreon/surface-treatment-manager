@@ -45,7 +45,6 @@ export function useSamplesShow(emit: MessageEmit) {
     const token = localStorage.getItem('token')
     const response = await axios.get(`${API_BASE_URL}/logged_in`, {
       headers: { Authorization: `Bearer ${token}` },
-      params: recordView ? {} : { record_view: false }
     })
 
     const userResponse = await axios.get<User>(`${API_BASE_URL}/users/${response.data.payload.user_id}`)
@@ -55,7 +54,8 @@ export function useSamplesShow(emit: MessageEmit) {
 
     try {
       const response = await axios.get<Sample>(`${API_BASE_URL}/samples/${id}`, {
-        headers: { Authorization: `Bearer ${token}`}
+        headers: { Authorization: `Bearer ${token}`},
+        params: recordView ? {} : { record_view: false }
       })
       sample.value = response.data
     } catch (error) {
