@@ -124,7 +124,9 @@ describe('useSamplesEdit', (): void => {
             'message',
             { type: 'success', text: '表面処理情報を更新しました。' }
           )
-          expect(replaceMock).toHaveBeenCalledWith('/samples/1')
+          expect(replaceMock).toHaveBeenCalledWith(
+            { path: '/samples/1', state: { skipViewRecord: true } }
+          )
         })
       })
 

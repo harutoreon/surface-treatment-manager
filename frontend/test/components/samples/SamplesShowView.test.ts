@@ -1,11 +1,12 @@
 import SamplesShowView from '@/components/samples/SamplesShowView.vue'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import type { Sample, Comment, User } from '@/composables/samples/useSamplesShow.ts'
 import type { MessageEmit } from '@/env'
 import SamplesDestroyView from '@/components/samples/SamplesDestroyView.vue'
 import axios from 'axios'
+import type { AxiosRequestConfig} from 'axios'
 
 const {
   replaceMock,
@@ -321,6 +322,57 @@ describe('SamplesShowView', (): void => {
       await goBackButton.trigger('click')
 
       expect(backMock).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('閲覧履歴の記録', (): void => {
+    const mockSuccessfulResponses = (): void => {
+      vi.mocked(axios.get)
+        .mockResolvedValueOnce({ data: { payload: { user_id: 49 } } })
+        .mockResolvedValueOnce({ data: adminUserResponse })
+        .mockResolvedValueOnce({ data: sampleResponse })
+        .mockResolvedValueOnce({ data: commentResponse })
+    }
+
+    const findRequestConfig = (urlSuffix: string): AxiosRequestConfig | undefined => {
+      const call = vi.mocked(axios.get).mock.calls.find(
+        ([url]) => String(url).endsWith(urlSuffix)
+      )
+      return call?.[1]
+    }
+
+    beforeEach((): void => {
+      localStorage.setItem('token', 'test-token')
+      window.history.replaceState(null, '')
+    })
+
+    afterEach((): void => {
+      localStorage.removeItem('token')
+      window.history.replaceState(null, '')
+    })
+
+    describe('skipViewRecord が true の場合',(): void => {
+      it('記録対象外になる（API に record_view パラメータを送る）', async (): Promise<void> => {
+        window.history.replaceState({ skipViewRecord: true }, '')
+        mockSuccessfulResponses()
+
+        mountComponent()
+        await flushPromises()
+
+        expect(findRequestConfig('/samples/1')?.params?.record_view).toBe(false)
+      })
+    })
+
+    describe('skipViewRecord が false の場合',(): void => {
+      it('記録対象になる（API に record_view パラメータを送らない）', async (): Promise<void> => {
+        window.history.replaceState({ skipViewRecord: false }, '')
+        mockSuccessfulResponses()
+
+        mountComponent()
+        await flushPromises()
+
+        expect(findRequestConfig('/samples/1')?.params?.record_view).toBeUndefined()
+      })
     })
   })
 })

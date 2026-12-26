@@ -95,22 +95,6 @@ describe('useSamplesShow', (): void => {
 
           expect(sample.value).toEqual(mockSampleResponse)
         })
-      })
-
-      describe('リクエストに失敗した場合', (): void => {
-        it('レスポンスにエラーメッセージを含み、NotFound ルートに遷移すること', async (): Promise<void> => {
-          vi.mocked(axios.get).mockRejectedValueOnce({ response: { status: 404 } })
-          vi.mocked(axios.isAxiosError).mockReturnValue(true)
-
-          const { fetchSampleData } = useSamplesShow(emitMock)
-          await fetchSampleData('1')
-
-          expect(emitMock).toHaveBeenCalledWith(
-            'message',
-            { type: 'danger', text: '表面処理情報の取得に失敗しました。' }
-          )
-          expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound' })
-        })
 
         it('ログインユーザーの情報と管理者フラグが反映されること', async (): Promise<void> => {
           vi.mocked(axios.get).mockResolvedValueOnce({ data: mockSampleResponse})
@@ -128,14 +112,12 @@ describe('useSamplesShow', (): void => {
           const { fetchSampleData } = useSamplesShow(emitMock)
           await fetchSampleData('1')
 
-          const authConfig = { headers: { Authorization: 'Bearer test-token' } }
-
           expect(getItemMock).toHaveBeenCalledWith('token')
           expect(axios.get).toHaveBeenCalledTimes(3)
           expect(axios.get).toHaveBeenNthCalledWith(
             1,
             expect.stringContaining('/logged_in'),
-            authConfig
+            { headers: { Authorization: 'Bearer test-token' } }
           )
           expect(axios.get).toHaveBeenNthCalledWith(
             2,
@@ -144,8 +126,37 @@ describe('useSamplesShow', (): void => {
           expect(axios.get).toHaveBeenNthCalledWith(
             3,
             expect.stringContaining('/samples/1'),
-            authConfig
+            { headers: { Authorization: 'Bearer test-token' }, params: {} }
           )
+        })
+
+        it('recordView が false の場合は、パラメータに record_view プロパティが入る', async (): Promise<void> => {
+          vi.mocked(axios.get).mockResolvedValueOnce({ data: mockSampleResponse})
+
+          const { fetchSampleData } = useSamplesShow(emitMock)
+          await fetchSampleData('1', { recordView: false })
+
+          expect(axios.get).toHaveBeenNthCalledWith(
+            3,
+            expect.stringContaining('/samples/1'),
+            { headers: { Authorization: 'Bearer test-token' }, params: { record_view: false } }
+          )
+        })
+      })
+
+      describe('リクエストに失敗した場合', (): void => {
+        it('レスポンスにエラーメッセージを含み、NotFound ルートに遷移すること', async (): Promise<void> => {
+          vi.mocked(axios.get).mockRejectedValueOnce({ response: { status: 404 } })
+          vi.mocked(axios.isAxiosError).mockReturnValue(true)
+
+          const { fetchSampleData } = useSamplesShow(emitMock)
+          await fetchSampleData('1')
+
+          expect(emitMock).toHaveBeenCalledWith(
+            'message',
+            { type: 'danger', text: '表面処理情報の取得に失敗しました。' }
+          )
+          expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound' })
         })
       })
     })
