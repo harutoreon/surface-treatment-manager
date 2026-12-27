@@ -1,0 +1,49 @@
+name: Frontend CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci.yml'
+  push:
+    branches: [ main ]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci.yml'
+
+jobs:
+  frontend-ci:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v5
+
+      - name: setup node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ./frontend/.node-version
+
+      - name: install dependencies
+        run: npm ci --no-fund
+        working-directory: frontend/
+
+      - name: execution eslint
+        run: npm run lint
+        working-directory: frontend/
+
+      - name: execution audit
+        run: npm audit --audit-level=critical
+        working-directory: frontend/
+
+      - name: execution vitest
+        run: npm run test
+        working-directory: frontend/
+
+      - name: upload frontend coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend_coverage_report
+          path: frontend/coverage/
+          retention-days: 1
