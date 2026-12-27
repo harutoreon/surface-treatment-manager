@@ -1,4 +1,4 @@
-# Exported from Render on 2026-07-20T10:32:36Z
+# Exported from Render on 2026-12-27T19:21:54Z
 version: "1"
 services:
   - type: web
@@ -14,7 +14,7 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
-    autoDeployTrigger: commit
+    autoDeployTrigger: checksPass
     rootDir: ./frontend
   - type: web
     name: surface-treatment-manager
@@ -39,11 +39,11 @@ services:
     region: singapore
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
-    autoDeployTrigger: commit
+    autoDeployTrigger: checksPass
 databases:
   - name: surface-treatment-manager
-    databaseName: surface_treatment_manager_ixt7
-    user: surface_treatment_manager_ixt7_user
+    databaseName: surface_treatment_manager_jq4p
+    user: surface_treatment_manager_jq4p_user
     plan: free
     region: singapore
     ipAllowList:
