@@ -1,8 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useUsersShow } from '@/composables/users/useUsersShow'
 import type { MessageEmit } from '@/env'
 import type { UserResponse } from '@/composables/users/useUsersShow'
-import axios from 'axios'
 
 const { replaceMock } = vi.hoisted(() => {
   return {
@@ -10,7 +9,6 @@ const { replaceMock } = vi.hoisted(() => {
   }
 })
 
-vi.mock('axios')
 vi.mock('vue-router', () => {
   return {
     useRouter: () => {
@@ -21,58 +19,103 @@ vi.mock('vue-router', () => {
   }
 })
 
-describe('useUsers', (): void => {
+describe('useUsersShow', (): void => {
   const emitMock: MessageEmit = vi.fn()
+  const fetchMock = vi.fn<typeof fetch>()
+  const failedMessage = 'ユーザー情報を取得できませんでした。時間をおいて、もう一度お試しください。'
+  const userId = '1'
+  const mockUser: UserResponse = {
+    id: 1,
+    name: 'test user',
+    department: 'test department',
+    admin: true,
+  }
+
+  const jsonResponse = (body: unknown, status = 200): Response =>
+    new Response(JSON.stringify(body), { status })
 
   beforeEach((): void=> {
     vi.resetAllMocks()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach((): void =>{
+   vi.unstubAllGlobals()
   })
 
   describe('変数の初期値', (): void => {
-    it('user の初期値が空文字であること', (): void => {
+    it('user の初期値が null であること', (): void => {
       const { user } = useUsersShow(emitMock)
       expect(user.value).toBe(null)
     })
   })
 
-  describe('fetchUserInformation()', (): void => {
-    const userId: string = '1'
+  describe('fetchUserData()', (): void => {
+    it('成功した場合、user にユーザー情報が入る', async (): Promise<void> => {
+      fetchMock.mockResolvedValueOnce(jsonResponse(mockUser))
 
-    describe('リクエストに成功した場合', (): void => {
-      it('レスポンスはユーザー情報であること', async (): Promise<void> => {
-        const mockResponse: UserResponse = {
-          id: 1,
-          name: 'test user',
-          department: 'test department',
-          admin: true,
-        }
+      const { user, fetchUserData } = useUsersShow(emitMock)
+      await fetchUserData(userId)
 
-        vi.mocked(axios.get).mockResolvedValueOnce({ data: mockResponse })
-
-        const { user, fetchUserData } = useUsersShow(emitMock)
-        await fetchUserData(userId)
-
-        expect(axios.get).toHaveBeenCalledWith(
-          expect.stringContaining(`/users/${mockResponse.id}`)
-        )
-        expect(user.value).toEqual(mockResponse)
-      })
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining(`/users/${userId}`),
+        { headers: { Accept: 'application/json' } }
+      )
+      expect(user.value).toEqual(mockUser)
+      expect(emitMock).not.toHaveBeenCalled()
     })
 
-    describe('リクエストに失敗した場合', (): void => {
-      it('レスポンスにエラーメッセージを含み、NotFound ルートの呼び出しがあること', async (): Promise<void> => {
-        vi.mocked(axios.isAxiosError).mockReturnValue(true)
-        vi.mocked(axios.get).mockRejectedValueOnce({ response: { status: 404 } })
+    it('404 の場合、メッセージを通知して NotFound に遷移する', async (): Promise<void> => {
+      fetchMock.mockResolvedValueOnce(jsonResponse({}, 404))
 
-        const { fetchUserData } = useUsersShow(emitMock)
-        await fetchUserData(userId)
+      const { user, fetchUserData } = useUsersShow(emitMock)
+      await fetchUserData(userId)
 
-        expect(emitMock).toHaveBeenCalledWith(
-          'message',
-          { type: 'danger', text: 'ユーザー情報の取得に失敗しました。' }
-        )
-        expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound' })
-      })
+      expect(emitMock).toHaveBeenCalledWith(
+        'message',
+        { type: 'danger', text: '指定したユーザーが見つかりませんでした。' }
+      )
+      expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound' })
+      expect(user.value).toBeNull()
+    })
+
+    it('404 以外の HTTP エラーの場合、ステータスコード付きで通知すること', async (): Promise<void> => {
+      fetchMock.mockResolvedValueOnce(jsonResponse({}, 500))
+
+      const { user, fetchUserData } = useUsersShow(emitMock)
+      await fetchUserData(userId)
+
+      expect(emitMock).toHaveBeenCalledWith(
+        'message',
+        { type: 'danger', text: `${failedMessage}（エラーコード：500）` }
+      )
+      expect(replaceMock).not.toHaveBeenCalled()
+      expect(user.value).toBeNull()
+    })
+
+    it('通信エラーの場合、エラーメッセージを通知する', async (): Promise<void> => {
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+      const { fetchUserData } = useUsersShow(emitMock)
+      await fetchUserData(userId)
+
+      expect(emitMock).toHaveBeenCalledWith(
+        'message',
+        { type: 'danger', text: failedMessage }
+      )
+      expect(replaceMock).not.toHaveBeenCalled()
+    })
+
+    it('際取得に失敗した場合、前のユーザー情報が残らない', async (): Promise<void> => {
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse(mockUser))
+        .mockResolvedValueOnce(jsonResponse({}, 500))
+
+      const { user, fetchUserData } = useUsersShow(emitMock)
+      await fetchUserData(userId)
+      await fetchUserData(userId)
+
+      expect(user.value).toBeNull()
     })
   })
 })

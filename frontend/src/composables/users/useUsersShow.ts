@@ -1,5 +1,4 @@
 import { ref } from 'vue'
-import axios from 'axios'
 import { useRouter } from 'vue-router'
 import type { MessageEmit } from '@/env'
 
@@ -17,14 +16,28 @@ export function useUsersShow(emit: MessageEmit) {
   const user = ref<UserResponse | null>(null)
 
   const fetchUserData = async (id: string): Promise<void> => {
+    const failedMessage = 'ユーザー情報を取得できませんでした。時間をおいて、もう一度お試しください。'
+    user.value = null  // 再取得に失敗したときに前のユーザーの情報が残るのを防ぐため
+
     try {
-      const response = await axios.get<UserResponse>(`${API_BASE_URL}/users/${id}`)
-      user.value = response.data
-    } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.status === 404) {
-        emit('message', { type: 'danger', text: 'ユーザー情報の取得に失敗しました。' })
+      const response = await fetch(`${API_BASE_URL}/users/${id}`, {
+        headers: { Accept: 'application/json' }
+      })
+
+      if (response.status === 404) {
+        emit('message', { type: 'danger', text: '指定したユーザーが見つかりませんでした。' })
         router.replace({ name: 'NotFound' })
+        return
       }
+
+      if (!response.ok) {
+        emit('message', { type: 'danger', text: `${failedMessage}（エラーコード：${response.status}）` })
+        return
+      }
+
+      user.value = (await response.json()) as UserResponse
+    } catch {
+      emit('message', { type: 'danger', text: failedMessage })  // ステータスコードが無い通信エラーなどに対応
     }
   }
 
