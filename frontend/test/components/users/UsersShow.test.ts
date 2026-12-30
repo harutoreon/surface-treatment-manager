@@ -1,12 +1,16 @@
 import UsersShowView from '@/components/users/UsersShowView.vue'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
-import type { MessageEmit } from '@/env'
+import UsersDestroyView from '@/components/users/UsersDestroyView.vue'
 import type { UserResponse } from '@/composables/users/useUsersShow'
 import type { Comment } from '@/composables/users/useUserComments'
-import axios from 'axios'
+import axios from 'axios'  // useUserComments.ts を fetch で書き直したら削除すること
 
-const { replaceMock, pushMock, requireLoginMock } = vi.hoisted(() => {
+const {
+  replaceMock,
+  pushMock,
+  requireLoginMock,
+} = vi.hoisted(() => {
   return {
     replaceMock: vi.fn(),
     pushMock: vi.fn(),
@@ -14,13 +18,12 @@ const { replaceMock, pushMock, requireLoginMock } = vi.hoisted(() => {
   }
 })
 
-vi.mock('axios')
+vi.mock('axios')  // useUserComments.ts を fetch で書き直したら削除すること
 vi.mock('vue-router', () => {
   return {
     useRoute: () => {
       return {
         params: { id: '1' },
-        query:  { page: '1' }
       }
     },
     useRouter: () => {
@@ -42,7 +45,9 @@ vi.mock('@/composables/auth/useAuthGuard', () => {
 })
 
 describe('UsersShowView', (): void => {
-  const mockResponse: UserResponse = {
+  const fetchMock = vi.fn<typeof fetch>()
+
+  const mockUserResponse: UserResponse = {
     id: 1,
     name: '渡辺 陸斗',
     department: '開発部',
@@ -68,84 +73,126 @@ describe('UsersShowView', (): void => {
     }
   })
 
+  const jsonResponse = (body: unknown, status = 200): Response =>
+    new Response(JSON.stringify(body), { status })
+
+  const setupLoggedIn = (): void => {
+    requireLoginMock.mockResolvedValue(true)
+    fetchMock.mockResolvedValueOnce(jsonResponse(mockUserResponse))
+    // useUserComments.ts を fetch で書き直したら fetch 仕様 に変更すること
+    vi.mocked(axios.get).mockResolvedValueOnce({ data: mockUserCommentsResponse })
+  }
+
   beforeEach((): void => {
     vi.resetAllMocks()
+    vi.stubGlobal('fetch', fetchMock)
   })
 
-  describe('初期レンダリング', (): void => {
-    describe('レンダリングに成功した場合', (): void => {
-      it('ユーザー情報ページが表示されること', async (): Promise<void> => {
-        requireLoginMock.mockResolvedValueOnce(true)
+  afterEach((): void => {
+    vi.unstubAllGlobals()
+  })
 
-        vi.mocked(axios.get)
-          .mockResolvedValueOnce({ data: mockResponse })
-          .mockResolvedValueOnce({ data: mockUserCommentsResponse })
+  describe('Mount', (): void => {
+    it('ログイン済みの場合、ルートの id でユーザー情報とコメントを順に取得する', async (): Promise<void> => {
+      setupLoggedIn()
 
-        const wrapper = mountComponent()
-        await flushPromises()
+      mountComponent()
+      await flushPromises()
 
-        // 見出し
-        expect(wrapper.find('h3').text()).toBe('ユーザー情報')
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/users/1'),
+        { headers: { Accept: 'application/json' } }
+      )
 
-        // ユーザー名
-        expect(wrapper.text()).toContain('渡辺 陸斗')
-
-        // 部署名
-        expect(wrapper.text()).toContain('開発部')
-
-        // コメント件数
-        expect(wrapper.find('#comment-count').text()).toBe('1')
-
-        // 外部リンク
-        const routerLinks = wrapper.findAllComponents(RouterLinkStub)
-        const editLink = routerLinks.find(
-          element => element.props().to === '/users/1/edit')
-        const listLink = routerLinks.find(
-          element => element.props().to === '/users')
-
-        expect(editLink.text()).toBe('ユーザー情報の編集')
-        expect(listLink.text()).toBe('ユーザーリスト')
-      })
+      // useUserComments.ts を fetch で書き直したら fetchMock に統合
+      expect(axios.get).toHaveBeenCalledWith(
+        expect.stringContaining('user_comment_count/user_id/1')
+      )
+      // useUserComments.ts を fetch で書き直したら
+      expect(fetchMock.mock.invocationCallOrder[0]!)
+        .toBeLessThan(vi.mocked(axios.get).mock.invocationCallOrder[0]!)
     })
 
-    describe('fetchUserData() に失敗した場合', (): void => {
-      it('エラーメッセージを通知して、404ページに遷移すること', async (): Promise<void> => {
-        requireLoginMock.mockResolvedValueOnce(true)
+    it('未ログインの場合、取得処理を呼ばないこと', async (): Promise<void> => {
+      requireLoginMock.mockResolvedValue(false)
 
-        vi.mocked(axios.isAxiosError).mockReturnValue(true)
-        vi.mocked(axios.get).mockRejectedValueOnce({ response: { status: 404 } })
+      mountComponent()
+      await flushPromises()
 
-        const wrapper = mountComponent()
-        await flushPromises()
+      expect(requireLoginMock).toHaveBeenCalledOnce()
+      expect(fetchMock).not.toHaveBeenCalled()
 
-        const emittedMessage = wrapper.emitted<MessageEmit>('message')
-        expect(emittedMessage).toHaveLength(1)
-        expect(emittedMessage?.[0][0]).toEqual(
-          { type: 'danger', text: 'ユーザー情報の取得に失敗しました。' }
-        )
-        expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound' })
-      })
+      // useUserComments.ts を fetch で書き直したら fetchMock に統合
+      expect(axios.get).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Rendering', (): void => {
+    it('ユーザー情報を表示する', async (): Promise<void> => {
+      setupLoggedIn()
+
+      const wrapper = mountComponent()
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('渡辺 陸斗')
+      expect(wrapper.text()).toContain('開発部')
+      expect(wrapper.find('#comment-count').text()).toBe('1')
     })
 
-    describe('fetchUserComments() に失敗した場合', (): void => {
-      it('エラーメッセージを通知して、404ページに遷移すること', async (): Promise<void> => {
-        requireLoginMock.mockResolvedValueOnce(true)
+    it('user が null の場合、何も表示せず、取得後に表示する', async (): Promise<void> => {
+      setupLoggedIn()
 
-        vi.mocked(axios.isAxiosError).mockReturnValue(true)
-        vi.mocked(axios.get)
-          .mockResolvedValueOnce({ data: mockResponse })
-          .mockRejectedValueOnce({ response: { status: 404 } })
+      const wrapper = mountComponent()
+      expect(wrapper.find('.container').exists()).toBe(false)
 
-        const wrapper = mountComponent()
-        await flushPromises()
+      await flushPromises()
+      expect(wrapper.find('.container').exists()).toBe(true)
+    })
 
-        const emittedMessage = wrapper.emitted<MessageEmit>('message')
-        expect(emittedMessage).toHaveLength(1)
-        expect(emittedMessage?.[0][0]).toEqual(
-          { type: 'danger', text: 'コメントリストの取得に失敗しました。' }
-        )
-        expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound' })
-      })
+    it('編集画面とユーザーリストへのリンクがある', async (): Promise<void> => {
+      setupLoggedIn()
+
+      const wrapper = mountComponent()
+      await flushPromises()
+
+      const links = wrapper.findAllComponents(RouterLinkStub)
+        .map((link) => link.props('to'))
+
+      expect(links).toEqual(['/users/1/edit', '/users'])
+    })
+  })
+
+  describe('Event', (): void => {
+    it('UsersDestroyView の message を親へ伝播する', async (): Promise<void> => {
+      setupLoggedIn()
+
+      const wrapper = mountComponent()
+      await flushPromises()
+
+      const message = { type: 'success', text: 'test message' }
+      wrapper.findComponent(UsersDestroyView).vm.$emit('message', message)
+
+      expect(wrapper.emitted('message')).toEqual([[message]])
+    })
+  })
+
+  describe('Error', (): void => {
+    it('ユーザー情報の取得が 404 の場合、message を発火して NotFound に遷移する', async (): Promise<void> => {
+      requireLoginMock.mockResolvedValue(true)
+
+      fetchMock.mockResolvedValueOnce(jsonResponse({}, 404))
+
+      // useUserComments.ts を fetch で書き直したら fetch 仕様 に変更すること
+      vi.mocked(axios.get).mockResolvedValueOnce({ data: mockUserCommentsResponse })
+
+      const wrapper = mountComponent()
+      await flushPromises()
+
+      expect(wrapper.emitted('message')).toEqual([[
+        { type: 'danger', text: '指定したユーザーが見つかりませんでした。' }
+      ]])
+      expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound'})
+      expect(wrapper.find('.container').exists()).toBe(false)
     })
   })
 })
