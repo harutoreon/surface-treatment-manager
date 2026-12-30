@@ -1,10 +1,8 @@
 import UsersEditView from '@/components/users/UsersEditView.vue'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
-import type { VueWrapper } from '@vue/test-utils'
-import type { MessageEmit } from '@/env'
 import type { UserResponse } from '@/composables/users/useUsersShow'
-import axios from 'axios'
+import axios from 'axios'  // useUsersEdit.ts を fetch に変更したら削除する
 
 const { replaceMock, pushMock, requireLoginMock } = vi.hoisted(() => {
   return {
@@ -14,7 +12,7 @@ const { replaceMock, pushMock, requireLoginMock } = vi.hoisted(() => {
   }
 })
 
-vi.mock('axios')
+vi.mock('axios')  // useUsersEdit.ts を fetch に変更したら削除する
 vi.mock('vue-router', () => {
   return {
     useRoute: () => {
@@ -41,6 +39,8 @@ vi.mock('@/composables/auth/useAuthGuard', () => {
 })
 
 describe('UsersEditView', (): void => {
+  const fetchMock = vi.fn<typeof fetch>()
+
   const mockGetResponse: UserResponse = {
     id: 1,
     name: '渡辺 陸斗',
@@ -63,16 +63,28 @@ describe('UsersEditView', (): void => {
     }
   })
 
+  const jsonResponse = (body: unknown, status = 200): Response =>
+    new Response(JSON.stringify(body), { status })
+
+  const setupLoggedIn = (): void => {
+    requireLoginMock.mockResolvedValue(true)
+    fetchMock.mockResolvedValueOnce(jsonResponse(mockGetResponse))
+  }
+
   beforeEach((): void => {
     vi.resetAllMocks()
-    requireLoginMock.mockResolvedValue(true)
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach((): void => {
+    vi.unstubAllGlobals()
   })
 
   describe('初期レンダリングに成功した場合', (): void => {
     it('ユーザー情報の編集ページが表示されること', async (): Promise<void> => {
-      vi.mocked(axios.get).mockResolvedValueOnce({ data: mockGetResponse })
+      setupLoggedIn()
 
-      const wrapper: VueWrapper = mountComponent()
+      const wrapper = mountComponent()
       await flushPromises()
 
       // 見出し
@@ -104,64 +116,65 @@ describe('UsersEditView', (): void => {
 
   describe('初期レンダリングに失敗した場合', (): void => {
     it('404ページに遷移すること', async (): Promise<void> => {
-      vi.mocked(axios.isAxiosError).mockReturnValue(true)
-      vi.mocked(axios.get).mockRejectedValueOnce({ response: { status: 404 } })
+      requireLoginMock.mockResolvedValue(true)
 
-      const wrapper: VueWrapper = mountComponent()
+      fetchMock.mockResolvedValueOnce(jsonResponse({}, 404))
+
+      const wrapper = mountComponent()
       await flushPromises()
 
-      const emittedMessage = wrapper.emitted<MessageEmit>('message')
-      expect(emittedMessage).toHaveLength(1)
-      expect(emittedMessage?.[0][0]).toEqual(
-        { type: 'danger', text: 'ユーザー情報の取得に失敗しました。' }
-      )
+      expect(wrapper.emitted('message')).toEqual([[
+        { type: 'danger', text: '指定したユーザーが見つかりませんでした。' }
+      ]])
       expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound' })
     })
   })
 
   describe('ユーザー情報の更新に成功した場合', (): void => {
     it('ユーザー情報ページに遷移すること', async (): Promise<void> => {
-      vi.mocked(axios.get).mockResolvedValueOnce({ data: mockGetResponse })
+      setupLoggedIn()
+
+      // useUsersEdit.ts を fetch に変更したら fetch 仕様に書き換える
       vi.mocked(axios.patch).mockResolvedValueOnce({ data: mockPostResponse })
 
-      const wrapper: VueWrapper = mountComponent()
+      const wrapper = mountComponent()
       await flushPromises()
 
       await wrapper.find('#user-name').setValue('update test user')
       await wrapper.find('button').trigger('submit')
       await flushPromises()
 
-      const emittedMessage = wrapper.emitted<MessageEmit>('message')
-      expect(emittedMessage).toHaveLength(1)
-      expect(emittedMessage?.[0][0]).toEqual(
-        { type: 'success', text: 'ユーザー情報を更新しました。' }
-      )
+      expect(wrapper.emitted('message')).toEqual([[
+          { type: 'success', text: 'ユーザー情報を更新しました。' }
+      ]])
       expect(pushMock).toHaveBeenCalledWith('/users/1')
     })
   })
 
   describe('ユーザー情報の更新に失敗した場合', (): void => {
     it('入力不備のメッセージが表示されること', async (): Promise<void> => {
+      setupLoggedIn()
+
+      // useUsersEdit.ts を fetch に変更したら fetch 仕様に書き換える
       vi.mocked(axios.isAxiosError).mockReturnValue(true)
-      vi.mocked(axios.get).mockResolvedValueOnce({ data: mockGetResponse })
       vi.mocked(axios.patch).mockRejectedValueOnce({ response: { status: 422 } })
 
-      const wrapper: VueWrapper = mountComponent()
+      const wrapper = mountComponent()
       await flushPromises()
 
       await wrapper.find('#user-name').setValue('')
       await wrapper.find('button').trigger('submit')
       await flushPromises()
-      
+
       expect(wrapper.find('.alert').text()).toBe('入力に不備があります。')
     })
   })
 
   describe('キャンセルボタンを押した場合', (): void => {
     it('ユーザー情報ページに移動すること', async (): Promise<void> => {
-      vi.mocked(axios.get).mockResolvedValueOnce({ data: mockGetResponse })
+      setupLoggedIn()
 
-      const wrapper: VueWrapper = mountComponent()
+      const wrapper = mountComponent()
       await flushPromises()
 
       const cancelButton = wrapper.find('button[type="button"]')
