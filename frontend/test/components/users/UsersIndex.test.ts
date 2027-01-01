@@ -1,10 +1,12 @@
 import UsersIndexView from '@/components/users/UsersIndexView.vue'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
-import type { MessageEmit } from '@/env'
-import type { VueWrapper } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import type { UsersResponse } from '@/composables/users/useUsersIndex'
-import axios from 'axios'
+import { reactive } from 'vue'
+
+enableAutoUnmount(afterEach)
+
+const routeMock = reactive({ path: '/users', query: { page: '1' } })
 
 const { replaceMock, requireLoginMock } = vi.hoisted(() => {
   return {
@@ -13,14 +15,9 @@ const { replaceMock, requireLoginMock } = vi.hoisted(() => {
   }
 })
 
-vi.mock('axios')
 vi.mock('vue-router', () => {
   return {
-    useRoute: () => {
-      return {
-        query: { page: '1' }
-      }
-    },
+    useRoute: () => routeMock,
     useRouter: () => {
       return {
         replace: replaceMock
@@ -39,6 +36,8 @@ vi.mock('@/composables/auth/useAuthGuard', () => {
 })
 
 describe('UsersIndexView', (): void => {
+  const fetchMock = vi.fn<typeof fetch>()
+
   const mockResponse: UsersResponse = {
     users: [
       { id: 1, name: '佐藤 海翔', department: '品質管理部', admin: false }
@@ -55,60 +54,169 @@ describe('UsersIndexView', (): void => {
     }
   })
 
+  const jsonResponse = (body: unknown, status = 200): Response =>
+    new Response(JSON.stringify(body), { status })
+
+  const setupLoggedIn = (): void => {
+    requireLoginMock.mockResolvedValue(true)
+    fetchMock.mockResolvedValueOnce(jsonResponse(mockResponse))
+  }
+
   beforeEach((): void => {
     vi.resetAllMocks()
+    routeMock.query = { page: '1' }
+    vi.stubGlobal('fetch', fetchMock)
   })
 
-  describe('初期レンダリング', (): void => {
-    describe('成功した場合', (): void => {
-      it('ユーザーリストページが表示されること', async (): Promise<void> => {
-        requireLoginMock.mockResolvedValueOnce(true)
-        vi.mocked(axios.get).mockResolvedValueOnce({ data: mockResponse })
+  afterEach((): void => {
+    vi.unstubAllGlobals()
+  })
 
-        const wrapper: VueWrapper = mountComponent()
-        await flushPromises()
+  describe('Mount', (): void => {
+    it('ログイン済みの場合、ユーザーリストを取得する', async (): Promise<void> => {
+      setupLoggedIn()
 
-        // 見出し
-        expect(wrapper.find('h3').text()).toBe('ユーザーリスト')
+      mountComponent()
+      await flushPromises()
 
-        // ユーザー名
-        expect(wrapper.text()).toContain('佐藤 海翔')
-
-        // 部署名
-        expect(wrapper.text()).toContain('品質管理部')
-
-        // ページネーション
-        expect(wrapper.text()).toContain('前ページ')
-        expect(wrapper.text()).toContain('次ページ')
-        expect(wrapper.find('a[class="page-link"]').text()).toBe('1')
-
-        // 外部リンク
-        const ulElement = wrapper.find('.nav')
-        const routerLinks = ulElement.findAllComponents(RouterLinkStub)
-        const newLink = routerLinks.find(element => element.props().to === '/users/new')
-        const homeLink = routerLinks.find(element => element.props().to === '/home')
-
-        expect(newLink.text()).toBe('ユーザー情報の登録')
-        expect(homeLink.text()).toBe('メインメニューへ')
-      })
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/users?page=1'),
+        { headers: { Accept: 'application/json' } }
+      )
     })
 
-    describe('失敗した場合', (): void => {
-      it('404 ページに遷移すること', async (): Promise<void> => {
-        requireLoginMock.mockResolvedValueOnce(true)
+    it('未ログインの場合、ユーザーリストは取得されない', async (): Promise<void> => {
+      requireLoginMock.mockResolvedValueOnce(false)
 
-        vi.mocked(axios.isAxiosError).mockReturnValue(true)
-        vi.mocked(axios.get).mockRejectedValueOnce({ response: { status: 404 } })
+      mountComponent()
+      await flushPromises()
 
-        const wrapper: VueWrapper = mountComponent()
-        await flushPromises()
+      expect(requireLoginMock).toHaveBeenCalledOnce()
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
 
-        const emittedMessage = wrapper.emitted<MessageEmit>('message')
-        expect(emittedMessage![0][0]).toEqual(
-          { type: 'danger', text: 'ユーザーリストの取得に失敗しました。' }
-        )
-        expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound' })
-      })
+    it('URL で指定したページを取得する', async (): Promise<void> => {
+      routeMock.query = { page: '2' }
+
+      setupLoggedIn()
+
+      mountComponent()
+      await flushPromises()
+
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/users?page=2'),
+        expect.any(Object)
+      )
+    })
+  })
+
+  describe('Rendering', (): void => {
+    it('ページの見出しを表示する', async (): Promise<void> => {
+      setupLoggedIn()
+
+      const wrapper = mountComponent()
+      await flushPromises()
+
+      expect(wrapper.find('h3').text()).toBe('ユーザーリスト')
+    })
+
+    it('ユーザーリストを表示する', async (): Promise<void> => {
+      setupLoggedIn()
+
+      const wrapper = mountComponent()
+      await flushPromises()
+
+      expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe('/users/1')
+      expect(wrapper.text()).toContain('佐藤 海翔')
+      expect(wrapper.text()).toContain('品質管理部')
+    })
+
+    it('ページネーションを表示する', async (): Promise<void> => {
+      setupLoggedIn()
+
+      const wrapper = mountComponent()
+      await flushPromises()
+
+      const pagination = wrapper.find('.pagination')
+      expect(pagination.exists()).toBe(true)
+
+      const active = pagination.find('.active')
+      expect(active.text()).toBe('1')
+
+      const pagers = pagination.findAll('.disabled')
+        .map((pager) => pager.text())
+
+      expect(pagers).toEqual(['前ページ', '次ページ'])
+    })
+
+    it('複数ページの場合、前後のページへのリンクを表示する。', async (): Promise<void> => {
+      requireLoginMock.mockResolvedValueOnce(true)
+
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ ...mockResponse, current_page: 2, total_pages: 3})
+      )
+
+      const wrapper = mountComponent()
+      await flushPromises()
+
+      const links = wrapper.find('.pagination').findAllComponents(RouterLinkStub)
+
+      const toOf = (label: string) =>
+        links.find((link) => link.text() === label)?.props('to')
+
+      expect(toOf('前ページ')).toMatchObject({ query: { page: 1 } })
+      expect(toOf('次ページ')).toMatchObject({ query: { page: 3 } })
+    })
+
+    it('ユーザー情報の登録とメインメニューへのリンクを表示する', async (): Promise<void> => {
+      setupLoggedIn()
+
+      const wrapper = mountComponent()
+      await flushPromises()
+
+      const links = wrapper.find('.nav').findAllComponents(RouterLinkStub)
+        .map((link) => link.props('to'))
+
+      expect(links).toEqual(['/users/new', '/home'])
+    })
+  })
+
+  describe('Error', (): void => {
+    it('ユーザーリストの取得が 404 の場合、メッセージを通知して NotFound に遷移する', async (): Promise<void> => {
+      requireLoginMock.mockResolvedValue(true)
+
+      fetchMock.mockResolvedValueOnce(jsonResponse({}, 404))
+
+      const wrapper = mountComponent()
+      await flushPromises()
+
+      expect(wrapper.emitted('message')).toEqual([[
+        { type: 'danger', text: 'ユーザーリストの取得に失敗しました。' }
+      ]])
+      expect(replaceMock).toHaveBeenCalledWith({ name: 'NotFound' })
+    })
+  })
+
+  describe('Watch', (): void => {
+    it('クエリの page が変わると、そのページを取得する', async (): Promise<void> => {
+      setupLoggedIn()
+
+      mountComponent()
+      await flushPromises()
+
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ ...mockResponse, current_page: 2, total_pages: 2 })
+      )
+
+      routeMock.query = { page: '2' }
+      await flushPromises()
+
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        expect.stringContaining('/users?page=2'),
+        expect.any(Object)
+      )
     })
   })
 })

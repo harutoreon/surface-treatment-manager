@@ -23,6 +23,9 @@ watch(() => route.query.page, (newPage) => {
 
 onMounted(async () => {
   const loggedIn = await requireLogin()
+
+  currentPage.value = Number(route.query.page) || 1
+
   if (loggedIn) await fetchUserList()
 })
 </script>
